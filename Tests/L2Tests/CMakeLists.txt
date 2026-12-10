@@ -26,8 +26,7 @@ if(PLUGIN_TELEMETRY)
     set(SRC_FILES ${SRC_FILES} tests/Telemetry_L2Test.cpp)
 endif()
 
-add_library(${MODULE_NAME} SHARED ${SRC_FILES}
-    "${CMAKE_CURRENT_SOURCE_DIR}/../../../entservices-testframework/Tests/L2Tests/L2TestsPlugin/Module.cpp")
+add_library(${MODULE_NAME} SHARED ${SRC_FILES})
 
 set_target_properties(${MODULE_NAME} PROPERTIES
         CXX_STANDARD 14
