@@ -171,6 +171,7 @@ TEST_F(TelemetryTest, RegisteredMethods)
     EXPECT_EQ(Core::ERROR_NONE, handler.Exists(_T("setReportProfileStatus")));
     EXPECT_EQ(Core::ERROR_NONE, handler.Exists(_T("logApplicationEvent")));
     EXPECT_EQ(Core::ERROR_NONE, handler.Exists(_T("uploadReport")));
+    EXPECT_EQ(Core::ERROR_NONE, handler.Exists(_T("configure")));
 }
 
 TEST_F(TelemetryTest, InitializeDefaultProfile)
@@ -565,4 +566,57 @@ TEST_F(TelemetryTest, uploadLogs)
     EXPECT_EQ(Core::ERROR_NONE, onReportUpload.Lock());
 
     EVENT_UNSUBSCRIBE(0, _T("onReportUpload"), _T("org.rdk.Telemetry"), message);
+}
+TEST_F(TelemetryTest, ConfigureSuccess)
+{
+    ON_CALL(*p_rBusApiImplMock, rbus_open(::testing::_, ::testing::_))
+        .WillByDefault(::testing::Return(RBUS_ERROR_SUCCESS));
+
+    EXPECT_CALL(*p_rBusApiImplMock, rbusValue_SetString(::testing::_, ::testing::_))
+        .Times(2)
+        .WillOnce(::testing::Invoke(
+            [](rbusValue_t value, char const* s) {
+                EXPECT_EQ(string(s), _T("DO_NOT_SHARE"));
+            }))
+        .WillOnce(::testing::Invoke(
+            [](rbusValue_t value, char const* s) {
+                EXPECT_EQ(string(s), _T("SHARE"));
+            }));
+
+    EXPECT_CALL(*p_rBusApiImplMock, rbus_set(::testing::_, ::testing::_, ::testing::_, ::testing::_))
+        .Times(2)
+        .WillRepeatedly(::testing::Invoke(
+            [](rbusHandle_t handle, char const* name, rbusValue_t value, rbusSetOptions_t* opts) {
+                EXPECT_EQ(string(name), _T("Device.X_RDKCENTRAL-COM_Privacy.PrivacyMode"));
+                return RBUS_ERROR_SUCCESS;
+            }));
+
+    EXPECT_EQ(Core::ERROR_NONE, handler.Invoke(connection, _T("configure"), _T("{\"privacyMode\":\"DO_NOT_SHARE\"}"), response));
+    EXPECT_EQ(response, _T(""));
+
+    EXPECT_EQ(Core::ERROR_NONE, handler.Invoke(connection, _T("configure"), _T("{\"privacyMode\":\"SHARE\"}"), response));
+    EXPECT_EQ(response, _T(""));
+}
+
+TEST_F(TelemetryTest, ConfigureInvalidPrivacyMode)
+{
+    EXPECT_CALL(*p_rBusApiImplMock, rbus_set(::testing::_, ::testing::_, ::testing::_, ::testing::_))
+        .Times(0);
+
+    EXPECT_EQ(Core::ERROR_BAD_REQUEST, handler.Invoke(connection, _T("configure"), _T("{}"), response));
+    EXPECT_EQ(Core::ERROR_BAD_REQUEST, handler.Invoke(connection, _T("configure"), _T("{\"privacyMode\":\"\"}"), response));
+    EXPECT_EQ(Core::ERROR_BAD_REQUEST, handler.Invoke(connection, _T("configure"), _T("{\"privacyMode\":\"INVALID\"}"), response));
+}
+
+TEST_F(TelemetryTest, ConfigureRbusSetFailure)
+{
+    ON_CALL(*p_rBusApiImplMock, rbus_open(::testing::_, ::testing::_))
+        .WillByDefault(::testing::Return(RBUS_ERROR_SUCCESS));
+
+    EXPECT_CALL(*p_rBusApiImplMock, rbus_set(::testing::_, ::testing::_, ::testing::_, ::testing::_))
+        .Times(1)
+        .WillOnce(::testing::Return(RBUS_ERROR_BUS_ERROR));
+
+    EXPECT_EQ(Core::ERROR_NONE, handler.Invoke(connection, _T("configure"), _T("{\"privacyMode\":\"SHARE\"}"), response));
+    EXPECT_EQ(response, _T(""));
 }

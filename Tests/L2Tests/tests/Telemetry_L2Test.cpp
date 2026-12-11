@@ -1242,3 +1242,78 @@ TEST_F(Telemetry_L2test, TriggerOnPrivacyModeChangedNotification_COMRPC)
         }
     }
 }
+/************Test case Details **************************
+** 1. configure with valid privacyMode ("DO_NOT_SHARE" and "SHARE") using JSON-RPC.
+** 2. configure with invalid/empty privacyMode expecting ERROR_BAD_REQUEST using JSON-RPC.
+*******************************************************/
+TEST_F(Telemetry_L2test, ConfigureUsingJsonrpc)
+{
+    uint32_t status = Core::ERROR_GENERAL;
+    JsonObject params;
+    JsonObject result;
+
+    ON_CALL(*p_rBusApiImplMock, rbus_open(::testing::_, ::testing::_))
+        .WillByDefault(::testing::Return(RBUS_ERROR_SUCCESS));
+
+    EXPECT_CALL(*p_rBusApiImplMock, rbus_set(::testing::_, ::testing::_, ::testing::_, ::testing::_))
+        .Times(2)
+        .WillRepeatedly(::testing::Invoke(
+            [](rbusHandle_t handle, const char* name, rbusValue_t value, rbusSetOptions_t* options) {
+                EXPECT_STREQ(name, "Device.X_RDKCENTRAL-COM_Privacy.PrivacyMode");
+                return RBUS_ERROR_SUCCESS;
+            }));
+
+    /* Valid privacyMode: DO_NOT_SHARE */
+    params["privacyMode"] = "DO_NOT_SHARE";
+    status = InvokeServiceMethod("org.rdk.Telemetry.1", "configure", params, result);
+    EXPECT_EQ(Core::ERROR_NONE, status);
+    EXPECT_STREQ("null", result["value"].String().c_str());
+
+    /* Valid privacyMode: SHARE */
+    params["privacyMode"] = "SHARE";
+    status = InvokeServiceMethod("org.rdk.Telemetry.1", "configure", params, result);
+    EXPECT_EQ(Core::ERROR_NONE, status);
+    EXPECT_STREQ("null", result["value"].String().c_str());
+
+    /* Invalid privacyMode */
+    params["privacyMode"] = "INVALID_MODE";
+    status = InvokeServiceMethod("org.rdk.Telemetry.1", "configure", params, result);
+    EXPECT_NE(Core::ERROR_NONE, status);
+
+    /* Missing/empty privacyMode */
+    params.Clear();
+    status = InvokeServiceMethod("org.rdk.Telemetry.1", "configure", params, result);
+    EXPECT_NE(Core::ERROR_NONE, status);
+}
+
+/************Test case Details **************************
+** 1. Configure with valid privacyMode ("DO_NOT_SHARE" and "SHARE") using COM-RPC.
+** 2. Configure with invalid/empty privacyMode expecting ERROR_BAD_REQUEST using COM-RPC.
+*******************************************************/
+TEST_F(Telemetry_L2test, ConfigureUsingComrpc)
+{
+    Core::hresult status = Core::ERROR_GENERAL;
+
+    ON_CALL(*p_rBusApiImplMock, rbus_open(::testing::_, ::testing::_))
+        .WillByDefault(::testing::Return(RBUS_ERROR_SUCCESS));
+
+    EXPECT_CALL(*p_rBusApiImplMock, rbus_set(::testing::_, ::testing::_, ::testing::_, ::testing::_))
+        .Times(2)
+        .WillRepeatedly(::testing::Invoke(
+            [](rbusHandle_t handle, const char* name, rbusValue_t value, rbusSetOptions_t* options) {
+                EXPECT_STREQ(name, "Device.X_RDKCENTRAL-COM_Privacy.PrivacyMode");
+                return RBUS_ERROR_SUCCESS;
+            }));
+
+    status = m_telemetryplugin->Configure("DO_NOT_SHARE");
+    EXPECT_EQ(Core::ERROR_NONE, status);
+
+    status = m_telemetryplugin->Configure("SHARE");
+    EXPECT_EQ(Core::ERROR_NONE, status);
+
+    status = m_telemetryplugin->Configure("INVALID");
+    EXPECT_EQ(Core::ERROR_BAD_REQUEST, status);
+
+    status = m_telemetryplugin->Configure("");
+    EXPECT_EQ(Core::ERROR_BAD_REQUEST, status);
+}
