@@ -580,5 +580,24 @@ namespace Plugin {
         success = true;
         return Core::ERROR_NONE;
     }
+
+    Core::hresult TelemetryImplementation::Configure(const string& privacyMode)
+    {
+        // Validate the supplied privacy mode.
+        if (privacyMode != "SHARE" && privacyMode != "DO_NOT_SHARE") {
+            LOGERR("Invalid privacy mode: %s. Expected 'SHARE' or 'DO_NOT_SHARE'", privacyMode.c_str());
+            return Core::ERROR_BAD_REQUEST;
+        }
+
+#ifdef HAS_RBUS
+        // Forward the privacy mode to T2 (telemetry client) through RBus.
+        notifyT2PrivacyMode(privacyMode);
+        return Core::ERROR_NONE;
+#else
+        LOGERR("RBus support is not available");
+        return Core::ERROR_NOT_SUPPORTED;
+#endif
+    }
+
 } // namespace Plugin
 } // namespace WPEFramework
