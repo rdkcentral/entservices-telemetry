@@ -215,8 +215,9 @@ namespace Plugin {
         dispatchEvent(TELEMETRY_EVENT_ONREPORTUPLOAD, eventData);
     }
 
-    void TelemetryImplementation::notifyT2PrivacyMode(std::string privacyMode)
+    Core::hresult TelemetryImplementation::notifyT2PrivacyMode(std::string privacyMode)
     {
+        Core::hresult result = Core::ERROR_NONE;
         LOGINFO("Privacy mode is %s", privacyMode.c_str());
         if (RBUS_ERROR_SUCCESS != rbusHandleStatus)
         {
@@ -236,13 +237,16 @@ namespace Plugin {
                 std::stringstream str;
                 str << "Failed to set property " << RBUS_PRIVACY_MODE_EVENT_NAME << ": " << rc;
                 LOGERR("%s", str.str().c_str());
+                result = Core::ERROR_GENERAL;
             }
             rbusValue_Release(value);
         }
         else
         {
             LOGERR("rbus_open failed with error code %d", rbusHandleStatus);
+            result = Core::ERROR_GENERAL;
         }
+        return result;
     }
     
     static void t2OnAbortEventHandler(rbusHandle_t handle, char const* methodName, rbusError_t error, rbusObject_t param)
@@ -580,5 +584,23 @@ namespace Plugin {
         success = true;
         return Core::ERROR_NONE;
     }
+
+    Core::hresult TelemetryImplementation::Configure(const string& privacyMode)
+    {
+        // Validate the supplied privacy mode.
+        if (privacyMode != "SHARE" && privacyMode != "DO_NOT_SHARE") {
+            LOGERR("Invalid privacy mode: %s. Expected 'SHARE' or 'DO_NOT_SHARE'", privacyMode.c_str());
+            return Core::ERROR_BAD_REQUEST;
+        }
+
+#ifdef HAS_RBUS
+        // Forward the privacy mode to T2 (telemetry client) through RBus.
+        return notifyT2PrivacyMode(privacyMode);
+#else
+        LOGERR("RBus support is not available");
+        return Core::ERROR_NOT_SUPPORTED;
+#endif
+    }
+
 } // namespace Plugin
 } // namespace WPEFramework
